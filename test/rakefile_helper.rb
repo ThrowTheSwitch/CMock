@@ -130,11 +130,22 @@ module RakefileHelpers
     end
   end
 
+  # Normalize a defines value that may be a simple Array or Ceedling's advanced
+  # per-file Hash format ({'*' => [DEF], 'file.c' => [OTHER]}).  Returns a flat
+  # Array of define strings in both cases.
+  def normalize_defines(d)
+    case d
+    when Array then d.flatten.compact.select { |v| v.is_a?(String) }
+    when Hash  then d.values.flatten.compact.select { |v| v.is_a?(String) }
+    else       []
+    end
+  end
+
   # All defines: project common + Unity target + CMock overlay + any extras
   def all_defines(extra = [])
-    (($proj[:defines][:test] || []) +
-     ($unity_cfg[:defines][:test] || []) +
-     (($cmock_cfg[:defines] || {})[:test] || []) +
+    (normalize_defines($proj[:defines][:test]) +
+     normalize_defines($unity_cfg[:defines][:test]) +
+     normalize_defines(($cmock_cfg[:defines] || {})[:test]) +
      extra).uniq
   end
 
