@@ -1,0 +1,55 @@
+# =========================================================================
+#   CMock - Automatic Mock Generation for C
+#   ThrowTheSwitch.org
+#   Copyright (c) 2007-26 Mike Karlesky, Mark VanderVoord, & Greg Williams
+#   SPDX-License-Identifier: MIT
+# =========================================================================
+
+---
+:cmock:
+  :when_ptr: :smart
+  :plugins:
+  - :array
+
+:systest:
+  :types: |
+
+  :mockable: |
+    void read_vla(int buffer_size, char (*buffer)[buffer_size]);
+
+  :source:
+    :header: |
+      void function_a(void);
+
+    :code: |
+      void function_a(void)
+      {
+          char buf[4] = {1, 2, 3, 4};
+          read_vla(4, &buf);
+      }
+
+  :tests:
+    :common: |
+      void setUp(void) {}
+      void tearDown(void) {}
+
+    :units:
+    - :pass: TRUE
+      :should: 'match VLA pointer-to-array contents exactly, not size-squared bytes'
+      :code: |
+        test()
+        {
+            char expected[4] = {1, 2, 3, 4};
+            read_vla_Expect(4, &expected);
+            function_a();
+        }
+
+    - :pass: FALSE
+      :should: 'detect mismatch in VLA pointer-to-array argument contents'
+      :code: |
+        test()
+        {
+            char expected[4] = {1, 2, 3, 99};
+            read_vla_Expect(4, &expected);
+            function_a();
+        }

@@ -276,7 +276,13 @@ class CMockGeneratorUtils
   def code_verify_an_arg_expectation_with_normal_arrays(function, arg)
     c_type, arg_name, expected, ignore, unity_func, pre = lookup_expect_type(function, arg)
     actual_arg = actual_arg_expr(arg, pre, arg_name)
-    depth_name = arg[:ptr?] || arg[:string?] ? "cmock_call_instance->Expected_#{arg_name}_Depth" : 1
+    depth_name = if arg[:ptr_to_array?] && arg[:array_size_name]
+                   1
+                 elsif arg[:ptr?] || arg[:string?]
+                   "cmock_call_instance->Expected_#{arg_name}_Depth"
+                 else
+                   1
+                 end
     elem_size = ptr_to_array_elem_size(arg, c_type)
     lines = ''
     lines << "  if (!#{ignore})\n" if @ignore_arg
@@ -321,7 +327,13 @@ class CMockGeneratorUtils
   def code_verify_an_arg_expectation_with_smart_arrays(function, arg)
     c_type, arg_name, expected, ignore, unity_func, pre = lookup_expect_type(function, arg)
     actual_arg = actual_arg_expr(arg, pre, arg_name)
-    depth_name = arg[:ptr?] || arg[:string?] ? "cmock_call_instance->Expected_#{arg_name}_Depth" : 1
+    depth_name = if arg[:ptr_to_array?] && arg[:array_size_name]
+                   1
+                 elsif arg[:ptr?] || arg[:string?]
+                   "cmock_call_instance->Expected_#{arg_name}_Depth"
+                 else
+                   1
+                 end
     elem_size = ptr_to_array_elem_size(arg, c_type)
     lines = ''
     lines << "  if (!#{ignore})\n" if @ignore_arg

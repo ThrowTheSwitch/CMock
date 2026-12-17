@@ -544,6 +544,64 @@ describe CMockGeneratorUtils, "Verify CMockGeneratorUtils Module" do
     assert_equal("int** const",  CMockGeneratorUtils.arg_type_with_const({:type => "int**",       :ptr? => true, :const? => false, :const_ptr? => true}))
   end
 
+  it 'handle a ptr_to_array comparison with smart arrays — depth must be 1, not the size-arg depth' do
+    function = { :name => 'read' }
+    arg = {
+      :type => 'char*',
+      :name => 'buffer',
+      :ptr? => true,
+      :const? => false,
+      :const_ptr? => false,
+      :ptr_to_array? => true,
+      :array_dims => ['buff_size'],
+      :array_size_name => 'buff_size',
+      :array_size_order => :after
+    }
+    expected =
+      "  if (!cmock_call_instance->IgnoreArg_buffer)\n" \
+      "  {\n" \
+      "    UNITY_SET_DETAILS(CMockString_read,CMockString_buffer);\n" \
+      "    if (cmock_call_instance->Expected_buffer == NULL)\n" \
+      "      { UNITY_TEST_ASSERT_NULL(buffer, cmock_line, CMockStringExpNULL); }\n" \
+      "    else\n" \
+      "      { UNITY_TEST_ASSERT_EQUAL_MEMORY_ARRAY(cmock_call_instance->Expected_buffer, buffer, sizeof(char[buff_size]), 1, cmock_line, CMockStringMismatch); }\n" \
+      "  }\n"
+    assert_equal(expected, @cmock_generator_utils_complex.code_verify_an_arg_expectation(function, arg))
+  end
+
+  it 'handle a ptr_to_array comparison with normal arrays (compare_data) — depth must be 1, not the size-arg depth' do
+    config_stub = create_stub({
+      :when_ptr => :compare_data,
+      :enforce_strict_ordering => false,
+      :plugins => [:array, :ignore_arg],
+      :treat_as => {},
+      :treat_as_void => []
+    })
+    utils = CMockGeneratorUtils.new(config_stub, {})
+    function = { :name => 'read' }
+    arg = {
+      :type => 'char*',
+      :name => 'buffer',
+      :ptr? => true,
+      :const? => false,
+      :const_ptr? => false,
+      :ptr_to_array? => true,
+      :array_dims => ['buff_size'],
+      :array_size_name => 'buff_size',
+      :array_size_order => :after
+    }
+    expected =
+      "  if (!cmock_call_instance->IgnoreArg_buffer)\n" \
+      "  {\n" \
+      "    UNITY_SET_DETAILS(CMockString_read,CMockString_buffer);\n" \
+      "    if (cmock_call_instance->Expected_buffer == NULL)\n" \
+      "      { UNITY_TEST_ASSERT_NULL(buffer, cmock_line, CMockStringExpNULL); }\n" \
+      "    else\n" \
+      "      { UNITY_TEST_ASSERT_EQUAL_MEMORY_ARRAY(cmock_call_instance->Expected_buffer, buffer, sizeof(char[buff_size]), 1, cmock_line, CMockStringMismatch); }\n" \
+      "  }\n"
+    assert_equal(expected, utils.code_verify_an_arg_expectation(function, arg))
+  end
+
   it 'produce correct C declarations preserving const and pointer order' do
     # const pointer to mutable int: int* const p
     arg = {:type => "int*",        :name => "p", :ptr? => true, :const? => false, :const_ptr? => true}

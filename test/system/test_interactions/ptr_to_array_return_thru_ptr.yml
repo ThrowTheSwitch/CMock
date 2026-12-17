@@ -1,0 +1,57 @@
+# =========================================================================
+#   CMock - Automatic Mock Generation for C
+#   ThrowTheSwitch.org
+#   Copyright (c) 2007-26 Mike Karlesky, Mark VanderVoord, & Greg Williams
+#   SPDX-License-Identifier: MIT
+# =========================================================================
+
+---
+:cmock:
+  :when_ptr: :smart
+  :plugins:
+  - :array
+  - :return_thru_ptr
+
+:systest:
+  :types: |
+
+  :mockable: |
+    void read_vla(int size, char (*buffer)[size]);
+    void fill_fixed(char (*buffer)[4]);
+
+  :source:
+    :header: |
+
+    :code: |
+
+  :tests:
+    :common: |
+      void setUp(void) {}
+      void tearDown(void) {}
+
+    :units:
+    - :pass: TRUE
+      :should: 'copy the entire fixed-size pointer-to-array via ReturnThruPtr, not just one byte'
+      :code: |
+        test()
+        {
+            char buf[4] = {0, 0, 0, 0};
+            char expected[4] = {1, 2, 3, 4};
+            fill_fixed_Expect(&buf);
+            fill_fixed_ReturnThruPtr_buffer(&expected);
+            fill_fixed(&buf);
+            TEST_ASSERT_EQUAL_MEMORY(expected, buf, 4);
+        }
+
+    - :pass: TRUE
+      :should: 'copy the entire VLA pointer-to-array via ReturnThruPtr, not just one byte'
+      :code: |
+        test()
+        {
+            char buf[4] = {0, 0, 0, 0};
+            char expected[4] = {1, 2, 3, 4};
+            read_vla_Expect(4, &buf);
+            read_vla_ReturnThruPtr_buffer(&expected);
+            read_vla(4, &buf);
+            TEST_ASSERT_EQUAL_MEMORY(expected, buf, 4);
+        }

@@ -338,4 +338,52 @@ describe CMockGeneratorPluginReturnThruPtr, "Verify CMockGeneratorPluginReturnTh
     assert_equal(expected, returned)
   end
 
+  it "generates ReturnThruPtr size as sizeof(*(buffer)) for a VLA pointer-to-array arg" do
+    vla_ptr_array_func = {
+      :name => 'read',
+      :args => [
+        { :type => 'size_t', :name => 'buff_size', :ptr? => false },
+        { :type => 'char*',  :name => 'buffer',    :ptr? => true, :const? => false,
+          :ptr_to_array? => true, :array_dims => ['buff_size'] }
+      ],
+      :return => test_return[:void],
+      :contains_ptr? => true
+    }
+    @utils.expect :ptr_or_str?, false, ['size_t']
+    @utils.expect :ptr_or_str?, true,  ['char*']
+    expected =
+      "#define read_ReturnThruPtr_buffer(buffer)" \
+      " read_CMockReturnMemThruPtr_buffer(__LINE__, (char const*)(buffer), sizeof(*(buffer)))\n" \
+      "#define read_ReturnArrayThruPtr_buffer(buffer, cmock_len)" \
+      " read_CMockReturnMemThruPtr_buffer(__LINE__, (char const*)(buffer), (cmock_len * sizeof(*(buffer))))\n" \
+      "#define read_ReturnMemThruPtr_buffer(buffer, cmock_size)" \
+      " read_CMockReturnMemThruPtr_buffer(__LINE__, (char const*)(buffer), (cmock_size))\n" \
+      "void read_CMockReturnMemThruPtr_buffer(UNITY_LINE_TYPE cmock_line, char const* buffer, size_t cmock_size);\n"
+    returned = @cmock_generator_plugin_return_thru_ptr.mock_function_declarations(vla_ptr_array_func)
+    assert_equal(expected, returned)
+  end
+
+  it "generates ReturnThruPtr size as sizeof(*(buffer)) for a fixed-size pointer-to-array arg" do
+    fixed_ptr_array_func = {
+      :name => 'read_fixed',
+      :args => [
+        { :type => 'char*', :name => 'buffer', :ptr? => true, :const? => false,
+          :ptr_to_array? => true, :array_dims => ['10'] }
+      ],
+      :return => test_return[:void],
+      :contains_ptr? => true
+    }
+    @utils.expect :ptr_or_str?, true, ['char*']
+    expected =
+      "#define read_fixed_ReturnThruPtr_buffer(buffer)" \
+      " read_fixed_CMockReturnMemThruPtr_buffer(__LINE__, (char const*)(buffer), sizeof(*(buffer)))\n" \
+      "#define read_fixed_ReturnArrayThruPtr_buffer(buffer, cmock_len)" \
+      " read_fixed_CMockReturnMemThruPtr_buffer(__LINE__, (char const*)(buffer), (cmock_len * sizeof(*(buffer))))\n" \
+      "#define read_fixed_ReturnMemThruPtr_buffer(buffer, cmock_size)" \
+      " read_fixed_CMockReturnMemThruPtr_buffer(__LINE__, (char const*)(buffer), (cmock_size))\n" \
+      "void read_fixed_CMockReturnMemThruPtr_buffer(UNITY_LINE_TYPE cmock_line, char const* buffer, size_t cmock_size);\n"
+    returned = @cmock_generator_plugin_return_thru_ptr.mock_function_declarations(fixed_ptr_array_func)
+    assert_equal(expected, returned)
+  end
+
 end

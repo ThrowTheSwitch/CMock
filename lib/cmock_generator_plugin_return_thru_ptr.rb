@@ -49,24 +49,35 @@ class CMockGeneratorPluginReturnThruPtr
     function[:args].each do |arg|
       next unless @utils.ptr_or_str?(arg[:type]) && !(arg[:const?])
 
+      # For pointer-to-array args (e.g. char (*buf)[N]), the normalized arg[:type] is char* so the
+      # usual sizeof(char) gives the wrong size. Use sizeof(*(arg)) instead — this dereferences the
+      # pointer-to-array type and captures the full array size, working for both fixed-size and VLA
+      # dimensions without requiring the VLA size variable to be in scope at the call site.
+      # A cast to the const-pointer type is also required because char(*)[N] is not implicitly
+      # convertible to char const* in C.
+      ptr_expr = arg[:ptr_to_array?] ? "(#{ptr_to_const(arg[:type])})(#{arg[:name]})" : arg[:name]
       lines << "#define #{function[:name]}_ReturnThruPtr_#{arg[:name]}(#{arg[:name]})"
       # If the pointer type actually contains an asterisk, we can do sizeof the type (super safe), otherwise
       # we need to do a sizeof the dereferenced pointer (which could be a problem if give the wrong size
       # however if its a void pointer we are given then we have to use the provided parameter name because sizeof(void) is UB.
-      lines << if (arg[:type][-1] == '*') && (void_pointer?(arg[:type][0..-2]) == false)
+      lines << if arg[:ptr_to_array?]
+                 " #{function[:name]}_CMockReturnMemThruPtr_#{arg[:name]}(__LINE__, #{ptr_expr}, sizeof(*(#{arg[:name]})))\n"
+               elsif (arg[:type][-1] == '*') && (void_pointer?(arg[:type][0..-2]) == false)
                  " #{function[:name]}_CMockReturnMemThruPtr_#{arg[:name]}(__LINE__, #{arg[:name]}, sizeof(#{arg[:type][0..-2]}))\n"
                else
                  " #{function[:name]}_CMockReturnMemThruPtr_#{arg[:name]}(__LINE__, #{arg[:name]}, sizeof(*#{arg[:name]}))\n"
                end
       lines << "#define #{function[:name]}_ReturnArrayThruPtr_#{arg[:name]}(#{arg[:name]}, cmock_len)"
-      array_elem_size = if arg[:array_dims] && (arg[:type][-1] == '*') && !void_pointer?(arg[:type][0..-2])
+      array_elem_size = if arg[:ptr_to_array?]
+                          "sizeof(*(#{arg[:name]}))"
+                        elsif arg[:array_dims] && (arg[:type][-1] == '*') && !void_pointer?(arg[:type][0..-2])
                           "sizeof(#{arg[:type][0..-2]})"
                         else
                           "sizeof(*#{arg[:name]})"
                         end
-      lines << " #{function[:name]}_CMockReturnMemThruPtr_#{arg[:name]}(__LINE__, #{arg[:name]}, (cmock_len * #{array_elem_size}))\n"
+      lines << " #{function[:name]}_CMockReturnMemThruPtr_#{arg[:name]}(__LINE__, #{ptr_expr}, (cmock_len * #{array_elem_size}))\n"
       lines << "#define #{function[:name]}_ReturnMemThruPtr_#{arg[:name]}(#{arg[:name]}, cmock_size)"
-      lines << " #{function[:name]}_CMockReturnMemThruPtr_#{arg[:name]}(__LINE__, #{arg[:name]}, (cmock_size))\n"
+      lines << " #{function[:name]}_CMockReturnMemThruPtr_#{arg[:name]}(__LINE__, #{ptr_expr}, (cmock_size))\n"
       lines << "void #{function[:name]}_CMockReturnMemThruPtr_#{arg[:name]}(UNITY_LINE_TYPE cmock_line, #{ptr_to_const(arg[:type])} #{arg[:name]}, size_t cmock_size);\n"
     end
     lines
