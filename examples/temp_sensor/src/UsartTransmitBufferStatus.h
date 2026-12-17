@@ -10,6 +10,6 @@
 
 #include "Types.h"
 
-bool Usart_ReadyToTransmit(void);
+BOOL Usart_ReadyToTransmit(void);
 
 #endif // _USARTTRANSMITBUFFERSTATUS_H

@@ -11,8 +11,8 @@
 void AdcConductor_Init(void);
 void AdcConductor_Run(void);
 
-bool AdcConductor_JustHereToTest(void);
-bool AdcConductor_AlsoHereToTest(void);
-bool AdcConductor_YetAnotherTest(void);
+BOOL AdcConductor_JustHereToTest(void);
+BOOL AdcConductor_AlsoHereToTest(void);
+BOOL AdcConductor_YetAnotherTest(void);
 
 #endif // _ADCCONDUCTOR_H

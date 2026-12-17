@@ -23,7 +23,7 @@ void AdcHardware_StartConversion(void)
   Adc_StartTemperatureSensorConversion();
 }
 
-bool AdcHardware_GetSampleComplete(void)
+BOOL AdcHardware_GetSampleComplete(void)
 {
   return Adc_TemperatureSensorSampleReady();
 }

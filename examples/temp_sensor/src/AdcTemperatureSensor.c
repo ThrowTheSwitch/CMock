@@ -20,7 +20,7 @@ void Adc_StartTemperatureSensorConversion(void)
   AT91C_BASE_ADC->ADC_CR = AT91C_ADC_START;
 }
 
-bool Adc_TemperatureSensorSampleReady(void)
+BOOL Adc_TemperatureSensorSampleReady(void)
 {
   return ((AT91C_BASE_ADC->ADC_SR & AT91C_ADC_EOC4) == AT91C_ADC_EOC4);
 }

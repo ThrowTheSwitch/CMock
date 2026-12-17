@@ -24,7 +24,7 @@ void AdcConductor_Run(void)
   }
 }
 
-bool AdcConductor_JustHereToTest(void)
+BOOL AdcConductor_JustHereToTest(void)
 {
     EXAMPLE_STRUCT_T ExampleStruct;
     ExampleStruct.x = 5;
@@ -33,14 +33,14 @@ bool AdcConductor_JustHereToTest(void)
     return AdcModel_DoNothingExceptTestASpecialType(ExampleStruct);
 }
 
-bool AdcConductor_AlsoHereToTest(void)
+BOOL AdcConductor_AlsoHereToTest(void)
 {
     EXAMPLE_STRUCT_T example = AdcModel_DoNothingExceptReturnASpecialType();
 
     return ((example.x == 99) && (example.y == 1));
 }
 
-bool AdcConductor_YetAnotherTest(void)
+BOOL AdcConductor_YetAnotherTest(void)
 {
     uint32 example = 3;
 

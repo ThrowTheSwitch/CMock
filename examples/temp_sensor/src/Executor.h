@@ -11,6 +11,6 @@
 #include "Types.h"
 
 void Executor_Init(void);
-bool Executor_Run(void);
+BOOL Executor_Run(void);
 
 #endif // _EXECUTOR_H

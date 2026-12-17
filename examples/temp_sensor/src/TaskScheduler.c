@@ -10,7 +10,7 @@
 
 typedef struct _Task
 {
-  bool    doIt;
+  BOOL    doIt;
   uint32  period;
   uint32  startTime;
 } Task;
@@ -51,9 +51,9 @@ void TaskScheduler_Update(uint32 time)
   }
 }
 
-bool TaskScheduler_DoUsart(void)
+BOOL TaskScheduler_DoUsart(void)
 {
-  bool doIt = FALSE;
+  BOOL doIt = FALSE;
 
   if (this.usart.doIt)
   {
@@ -64,9 +64,9 @@ bool TaskScheduler_DoUsart(void)
   return doIt;
 }
 
-bool TaskScheduler_DoAdc(void)
+BOOL TaskScheduler_DoAdc(void)
 {
-  bool doIt = FALSE;
+  BOOL doIt = FALSE;
 
   if (this.adc.doIt)
   {

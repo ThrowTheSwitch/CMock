@@ -23,7 +23,7 @@ void Executor_Init(void)
   Interrupt_Enable();
 }
 
-bool Executor_Run(void)
+BOOL Executor_Run(void)
 {
   UsartConductor_Run();
   TimerConductor_Run();

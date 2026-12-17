@@ -9,7 +9,7 @@
 #include "TemperatureFilter.h"
 #include <math.h>
 
-static bool initialized;
+static BOOL initialized;
 static float temperatureInCelcius;
 
 void TemperatureFilter_Init(void)
