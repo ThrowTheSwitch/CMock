@@ -32,6 +32,7 @@ class CMockConfig
       :verbosity                   => 2,               # the options being 0 errors only, 1 warnings and errors, 2 normal info, 3 verbose
       :treat_externs               => :exclude,        # the options being :include or :exclude
       :treat_inlines               => :exclude,        # the options being :include or :exclude
+      :treat_statics               => :exclude,        # the options being :include or :exclude
       :callback_include_count      => true,
       :callback_after_arg_check    => false,
       :includes                    => nil,

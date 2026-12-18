@@ -6,7 +6,7 @@
 # =========================================================================
 
 class CMockHeaderParser
-  attr_accessor :funcs, :c_attr_noconst, :c_attributes, :treat_as_void, :treat_externs, :treat_inlines, :inline_function_patterns
+  attr_accessor :funcs, :c_attr_noconst, :c_attributes, :treat_as_void, :treat_externs, :treat_inlines, :treat_statics, :inline_function_patterns
 
   def initialize(cfg)
     @c_strippables = cfg.strippables
@@ -15,7 +15,7 @@ class CMockHeaderParser
     @c_calling_conventions = cfg.c_calling_conventions.uniq
     @treat_as_array = cfg.treat_as_array
     @treat_as_void = (['void'] + cfg.treat_as_void).uniq
-    @function_declaration_parse_base_match = '([^(]*\w)\s*\(([\w\s\*\(\),\.\[\]+\-\/]*)\)'
+    @function_declaration_parse_base_match = '([^(;\n]*\w)\s*\(([\w\s\*\(\),\.\[\]+\-\/]*)\)'
     @declaration_parse_matcher = /#{@function_declaration_parse_base_match}$/m
     @standards = (%w[int short char long unsigned signed] + cfg.treat_as.keys).uniq
     @array_size_name = cfg.array_size_name
@@ -25,13 +25,17 @@ class CMockHeaderParser
     @verbosity = cfg.verbosity
     @treat_externs = cfg.treat_externs
     @treat_inlines = cfg.treat_inlines
+    @treat_statics = cfg.treat_statics
     @inline_function_patterns = cfg.inline_function_patterns
     @ct_assert_patterns = cfg.ct_assert_patterns
+    @current_parsing_name = nil
+    @static_function_names = []
     @c_strippables += ['extern'] if @treat_externs == :include # we'll need to remove the attribute if we're allowing externs
     @c_strippables += ['inline'] if @treat_inlines == :include # we'll need to remove the attribute if we're allowing inlines
   end
 
   def parse(name, source)
+    @current_parsing_name = name
     parse_project = {
       :module_name       => name.gsub(/\W/, ''),
       :typedefs          => [],
@@ -51,7 +55,11 @@ class CMockHeaderParser
       end
     end
 
-    parse_project[:normalized_source] = if @treat_inlines == :include
+    parse_project[:normalized_source] = if @treat_inlines == :include && @treat_statics == :include
+                                          transform_static_functions(transform_inline_functions(source))
+                                        elsif @treat_statics == :include
+                                          transform_static_functions(source)
+                                        elsif @treat_inlines == :include
                                           transform_inline_functions(source)
                                         else
                                           ''
@@ -256,7 +264,70 @@ class CMockHeaderParser
     source
   end
 
+  # Transform static functions in source by stripping 'static' keyword.
+  # For function definitions (with bodies), the body is replaced with ';'.
+  # Static variables and 'static inline' combinations are left unchanged.
+  # +source+:: String containing the source to be processed
+  def transform_static_functions(source)
+    square_bracket_pair_regex_format = /\{[^{}]*\}/
+
+    source = source.force_encoding('ISO-8859-1').encode('utf-8', :replace => nil)
+    remove_comments_from_source(source)
+    source.gsub!(/\s*\\(\n|\s*)/m, ' ')
+
+    inspected_source = ''
+    loop do
+      match = source.match(/\bstatic\b\s*/)
+      break if match.nil?
+
+      # 0. Skip "static inline" / "static __inline__" — leave for inline handling
+      if match.post_match =~ /\A(?:__inline__|inline)\b/
+        inspected_source += match.pre_match + match[0]
+        source = match.post_match
+        next
+      end
+
+      # 1. Inside a #define macro — skip the entire macro line
+      if /(#define\s*)\z/ =~ match.pre_match
+        stripped_pre_match = match.pre_match.sub(/(#define\s*)\z/, '')
+        stripped_post_match = match.post_match.sub(/\A(.*\n?)/, '')
+        inspected_source += stripped_pre_match
+        source = stripped_post_match
+        next
+      end
+
+      # 2. Static function declaration (followed by args and semicolon)
+      if /\A#{@function_declaration_parse_base_match}\s*;/m =~ match.post_match
+        inspected_source += match.pre_match
+        source = match.post_match
+        next
+      end
+
+      # 3. Static function definition (followed by args and brace) — strip static and body
+      if /\A#{@function_declaration_parse_base_match}\s*\{/m =~ match.post_match
+        total_pairs_to_remove = count_number_of_pairs_of_braces_in_function(match.post_match)
+        break if total_pairs_to_remove == 0
+
+        static_function_stripped = match.post_match
+        total_pairs_to_remove.times do
+          static_function_stripped.sub!(/\s*#{square_bracket_pair_regex_format}/, ';')
+        end
+        inspected_source += match.pre_match
+        source = static_function_stripped
+        next
+      end
+
+      # 4. Not a function (static variable, struct member, etc.) — leave unchanged
+      inspected_source += match.pre_match + match[0]
+      source = match.post_match
+    end
+
+    inspected_source + source
+  end
+
   def import_source(source, parse_project, cpp = false)
+    @static_function_names = [] unless cpp
+
     # let's clean up the encoding in case they've done anything weird with the characters we might find
     source = source.force_encoding('ISO-8859-1').encode('utf-8', :replace => nil)
 
@@ -303,6 +374,22 @@ class CMockHeaderParser
     source.gsub!(/^[\w\s]*(enum|union|struct|typedef)[\w\s()]*\{[^}]+\}[\w\s*,]*;/m, '') # remove struct, union, and enum definitions and typedefs with braces
     # remove problem keywords
     source.gsub!(/(\W)(?:register|auto|restrict)(\W)/, '\1\2')
+
+    # Track static function names before stripping 'static' (C pass only, when not :include)
+    if !cpp && @treat_statics != :include
+      source.each_line do |line|
+        next unless line =~ /\bstatic\b/
+
+        paren_idx = line.index('(')
+        next unless paren_idx
+
+        prefix = line[0, paren_idx]
+        next unless (m = prefix.match(/(\w+)\s*$/))
+
+        @static_function_names << m[1]
+      end
+    end
+
     source.gsub!(/(\W)(?:static)(\W)/, '\1\2') unless cpp
 
     # strip calls to known compile-time assertion macros by name -- never function prototypes regardless of argument form
@@ -341,8 +428,8 @@ class CMockHeaderParser
 
     source = remove_nested_pairs_of_braces(source) unless cpp
 
-    if @treat_inlines == :include
-      # Functions having "{ }" at this point are/were inline functions,
+    if @treat_inlines == :include || @treat_statics == :include
+      # Functions having "{ }" at this point are/were inline or static functions with bodies,
       # User wants them in so 'disguise' them as normal functions with the ";"
       source.gsub!('{ }', ';')
     end
@@ -369,6 +456,26 @@ class CMockHeaderParser
 
     unless @treat_inlines == :include
       src_lines.delete_if { |line| !(line =~ /(?:^|\s+)(?:inline)\s+/).nil? } # remove inline functions
+    end
+
+    # Exclude static functions from mocking and emit warnings (C pass only)
+    unless cpp || @treat_statics == :include
+      src_lines.delete_if do |line|
+        paren_idx = line.index('(')
+        next false unless paren_idx
+
+        prefix = line[0, paren_idx]
+        next false unless (fn_match = prefix.match(/(\w+)\s*$/))
+
+        if @static_function_names.include?(fn_match[1])
+          if @verbosity >= 2
+            puts "WARNING: CMock: #{fn_match[1]} in #{@current_parsing_name} is static and will not be mocked. Add :treat_statics => :include to your CMock options to generate mocks for static functions."
+          end
+          true
+        else
+          false
+        end
+      end
     end
 
     src_lines.delete_if(&:empty?) # drop empty lines

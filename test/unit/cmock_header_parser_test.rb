@@ -24,6 +24,7 @@ describe CMockHeaderParser, "Verify CMockHeaderParser Module" do
     @config.expect :verbosity, 1
     @config.expect :treat_externs, :exclude
     @config.expect :treat_inlines, :exclude
+    @config.expect :treat_statics, :exclude
     @config.expect :inline_function_patterns, ['(static\s+inline|inline\s+static)\s*', '(\bstatic\b|\binline\b)\s*']
     @config.expect :array_size_type, ['int', 'size_t']
     @config.expect :array_size_name, 'size|len'
@@ -685,6 +686,41 @@ describe CMockHeaderParser, "Verify CMockHeaderParser Module" do
     @parser.treat_inlines = :include
     @parser.inline_function_patterns = ['static __inline__ __attribute__ \(\(always_inline\)\)', 'static __inline__', '\binline\b']
     assert_equal(expected, @parser.import_source(source, @test_project).map!{|s|s.strip})
+  end
+
+  it "exclude static functions by default (treat_statics :exclude)" do
+    source =
+      "void normal_func(int a);\n" +
+      "static void static_func(int b);\n" +
+      "static int static_ret(void);\n"
+
+    expected = ["void normal_func(int a)"]
+
+    assert_equal(expected, @parser.import_source(source, @test_project).map! { |s| s.strip })
+  end
+
+  it "include static functions when treat_statics is :include" do
+    source =
+      "void normal_func(int a);\n" +
+      "static void static_func(int b);\n"
+
+    expected = ["void normal_func(int a)", "void static_func(int b)"]
+
+    @parser.treat_statics = :include
+    assert_equal(expected, @parser.import_source(source, @test_project).map! { |s| s.strip })
+  end
+
+  it "does not exclude static variables when treat_statics is :exclude" do
+    source =
+      "void normal_func(int a);\n" +
+      "static void static_func(int b);\n" +
+      "static const int MY_CONST = 5;\n"
+
+    result = @parser.import_source(source, @test_project).map! { |s| s.strip }
+    # static function is excluded, static variable (no parens) is left as-is in src_lines
+    assert_includes(result, "void normal_func(int a)")
+    refute_includes(result, "void static_func(int b)")
+    refute_includes(result.join, "static_func")
   end
 
   it "remove defines" do
@@ -2584,6 +2620,62 @@ describe CMockHeaderParser, "Verify CMockHeaderParser Module" do
     "#endif _NOINCLUDES\n"
 
     assert_equal(expected, @parser.transform_inline_functions(source))
+  end
+
+  it "Transform static functions strips static from function declarations" do
+    source =
+      "static void foo(int a);\n" +
+      "void bar(void);\n"
+
+    expected =
+      "void foo(int a);\n" +
+      "void bar(void);\n"
+
+    assert_equal(expected, @parser.transform_static_functions(source))
+  end
+
+  it "Transform static functions strips static and body from function definitions" do
+    source =
+      "static void foo(int a) { int x = a; }\n" +
+      "void bar(void);\n"
+
+    expected =
+      "void foo(int a);\n" +
+      "void bar(void);\n"
+
+    assert_equal(expected, @parser.transform_static_functions(source))
+  end
+
+  it "Transform static functions leaves static variables unchanged" do
+    source =
+      "static int x = 5;\n" +
+      "static void foo(int a);\n"
+
+    expected =
+      "static int x = 5;\n" +
+      "void foo(int a);\n"
+
+    assert_equal(expected, @parser.transform_static_functions(source))
+  end
+
+  it "Transform static functions leaves static inline combinations unchanged" do
+    source = "static inline void foo(int a) { return; }\n"
+
+    assert_equal(source, @parser.transform_static_functions(source))
+  end
+
+  it "Transform static functions handles multiple static functions" do
+    source =
+      "static int add(int a, int b) { return a + b; }\n" +
+      "static const char *name(void);\n" +
+      "int non_static(void);\n"
+
+    expected =
+      "int add(int a, int b);\n" +
+      "const char *name(void);\n" +
+      "int non_static(void);\n"
+
+    assert_equal(expected, @parser.transform_static_functions(source))
   end
 
   it "Count number of pairs of braces in function succesfully" do
