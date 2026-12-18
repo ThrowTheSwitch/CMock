@@ -1,0 +1,80 @@
+# =========================================================================
+#   CMock - Automatic Mock Generation for C
+#   ThrowTheSwitch.org
+#   Copyright (c) 2007-26 Mike Karlesky, Mark VanderVoord, & Greg Williams
+#   SPDX-License-Identifier: MIT
+# =========================================================================
+
+---
+:cmock:
+  :treat_statics: :include
+  :plugins:
+  - # none
+
+:systest:
+  :types: |
+    typedef int MY_INT;
+
+  :mockable: |
+    static MY_INT compute(MY_INT x);
+    static MY_INT add(MY_INT a, MY_INT b) { return a + b; }
+
+  :source:
+    :header: |
+      MY_INT function_a(MY_INT x);
+      MY_INT function_b(MY_INT a, MY_INT b);
+
+    :code: |
+      MY_INT function_a(MY_INT x)
+      {
+        return compute(x) + compute(x + 1);
+      }
+
+      MY_INT function_b(MY_INT a, MY_INT b)
+      {
+        return add(a, b);
+      }
+
+  :tests:
+    :common: |
+      void setUp(void) {}
+      void tearDown(void) {}
+
+    :units:
+    - :pass: TRUE
+      :should: 'mock a static function declared in a header'
+      :code: |
+        test()
+        {
+          compute_ExpectAndReturn(3, 10);
+          compute_ExpectAndReturn(4, 20);
+          TEST_ASSERT_EQUAL(30, function_a(3));
+        }
+
+    - :pass: FALSE
+      :should: 'fail when a static mock is called more times than expected'
+      :code: |
+        test()
+        {
+          compute_ExpectAndReturn(3, 10);
+          TEST_ASSERT_EQUAL(30, function_a(3));
+        }
+
+    - :pass: TRUE
+      :should: 'mock a static function defined with a body in the header'
+      :code: |
+        test()
+        {
+          add_ExpectAndReturn(5, 7, 12);
+          TEST_ASSERT_EQUAL(12, function_b(5, 7));
+        }
+
+    - :pass: FALSE
+      :should: 'fail when a static function with body is called without expectation'
+      :code: |
+        test()
+        {
+          TEST_ASSERT_EQUAL(0, function_b(2, 3));
+        }
+
+...

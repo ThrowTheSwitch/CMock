@@ -17,6 +17,7 @@ class CMockGenerator
     @suffix      = @config.mock_suffix
     @weak        = @config.weak
     @include_inline = @config.treat_inlines
+    @include_static = @config.treat_statics
     @ordered = @config.enforce_strict_ordering
     @framework = @config.framework.to_s
     @fail_on_unexpected_calls = @config.fail_on_unexpected_calls
@@ -105,7 +106,7 @@ class CMockGenerator
   end
 
   def create_mock_header_file(mock_project)
-    if @include_inline == :include
+    if @include_inline == :include || @include_static == :include
       @file_writer.create_file(mock_project[:module_name] + (mock_project[:module_ext]), mock_project[:folder]) do |file, _filename|
         file << mock_project[:parsed_stuff][:normalized_source]
       end
