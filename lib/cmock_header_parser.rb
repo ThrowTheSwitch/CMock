@@ -378,19 +378,19 @@ class CMockHeaderParser
     # Track static function names before stripping 'static' (C pass only, when not :include)
     if !cpp && @treat_statics != :include
       source.each_line do |line|
-        next unless line =~ /\bstatic\b/
-
         paren_idx = line.index('(')
         next unless paren_idx
 
         prefix = line[0, paren_idx]
+        next unless prefix =~ /\bstatic\b/
+
         next unless (m = prefix.match(/(\w+)\s*$/))
 
         @static_function_names << m[1]
       end
     end
 
-    source.gsub!(/(\W)(?:static)(\W)/, '\1\2') unless cpp
+    source.gsub!(/([^\[])(?:static)(\W)/, '\1\2') unless cpp
 
     # strip calls to known compile-time assertion macros by name -- never function prototypes regardless of argument form
     source.gsub!(/\b(?:#{@ct_assert_patterns.join('|')})\s*\([^;]*\)/, '') unless @ct_assert_patterns.empty?

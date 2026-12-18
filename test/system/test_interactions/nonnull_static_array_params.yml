@@ -1,0 +1,120 @@
+# =========================================================================
+#   CMock - Automatic Mock Generation for C
+#   ThrowTheSwitch.org
+#   Copyright (c) 2007-26 Mike Karlesky, Mark VanderVoord, & Greg Williams
+#   SPDX-License-Identifier: MIT
+# =========================================================================
+
+# Verify that [static N] parameters (C99 nonnull guarantee) are mocked
+# correctly.  The generated mock must not emit a NULL comparison against
+# the actual parameter — doing so triggers -Wnonnull-compare and allows
+# the compiler to silently delete the branch at -O1/-O2.  Content-based
+# comparison must still work at every supported depth.
+
+---
+:cmock:
+  :when_ptr: :smart
+  :plugins:
+  - :array
+
+:systest:
+  :types: |
+    typedef struct { int x; int y; } POINT_T;
+
+  :mockable: |
+    int  sensor_read(int out[static 1]);
+    void batch_fill(int buf[static 4], int val);
+    int  sum_points(POINT_T pts[static 2]);
+
+  :source:
+    :header: |
+      int  function_a(void);
+      void function_b(void);
+      int  function_c(void);
+
+    :code: |
+      int function_a(void)
+      {
+        int value = 10;
+        return sensor_read(&value);
+      }
+
+      void function_b(void)
+      {
+        int buf[4] = {1, 2, 3, 4};
+        batch_fill(buf, 7);
+      }
+
+      int function_c(void)
+      {
+        POINT_T pts[2] = {{1, 2}, {3, 4}};
+        return sum_points(pts);
+      }
+
+  :tests:
+    :common: |
+      void setUp(void) {}
+      void tearDown(void) {}
+
+    :units:
+    - :pass: TRUE
+      :should: 'pass when static-array scalar arg content matches expected'
+      :code: |
+        test()
+        {
+          int expected_val = 10;
+          sensor_read_ExpectAndReturn(&expected_val, 5);
+          TEST_ASSERT_EQUAL(5, function_a());
+        }
+
+    - :pass: FALSE
+      :should: 'detect content mismatch in static-array scalar arg'
+      :code: |
+        test()
+        {
+          int expected_val = 99;
+          sensor_read_ExpectAndReturn(&expected_val, 5);
+          function_a();
+        }
+
+    - :pass: TRUE
+      :should: 'pass when multi-element static-array arg matches via ExpectWithArray'
+      :code: |
+        test()
+        {
+          int expected_buf[4] = {1, 2, 3, 4};
+          batch_fill_ExpectWithArray(expected_buf, 4, 7);
+          function_b();
+        }
+
+    - :pass: FALSE
+      :should: 'detect mismatch in multi-element static-array arg via ExpectWithArray'
+      :code: |
+        test()
+        {
+          int expected_buf[4] = {1, 2, 3, 99};
+          batch_fill_ExpectWithArray(expected_buf, 4, 7);
+          function_b();
+        }
+
+    - :pass: TRUE
+      :should: 'pass when static-array struct arg content matches expected'
+      :code: |
+        test()
+        {
+          POINT_T expected[2] = {{1, 2}, {3, 4}};
+          sum_points_ExpectWithArrayAndReturn(expected, 2, 42);
+          TEST_ASSERT_EQUAL(42, function_c());
+        }
+
+    - :pass: FALSE
+      :should: 'detect mismatch in static-array struct arg'
+      :code: |
+        test()
+        {
+          POINT_T expected[2] = {{1, 2}, {9, 4}};
+          sum_points_ExpectWithArrayAndReturn(expected, 2, 42);
+          function_c();
+        }
+
+...

@@ -16,6 +16,7 @@ jobs:
   ruby-tests:
     name: "Ruby Tests (${{ matrix.os }}, Ruby ${{ matrix.ruby }})"
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:

@@ -602,6 +602,51 @@ describe CMockGeneratorUtils, "Verify CMockGeneratorUtils Module" do
     assert_equal(expected, utils.code_verify_an_arg_expectation(function, arg))
   end
 
+  it 'detect nonnull args from [static N] array dims' do
+    nonnull_arg = { :type => 'int*', :name => 'out', :ptr? => true, :const? => false, :array_dims => ['static 1'] }
+    normal_arg  = { :type => 'int*', :name => 'out', :ptr? => true, :const? => false, :array_dims => ['4'] }
+    no_dims_arg = { :type => 'int*', :name => 'out', :ptr? => true, :const? => false }
+    assert_equal(true,  @cmock_generator_utils_simple.nonnull_arg?(nonnull_arg))
+    assert_equal(false, @cmock_generator_utils_simple.nonnull_arg?(normal_arg))
+    assert_equal(false, @cmock_generator_utils_simple.nonnull_arg?(no_dims_arg))
+  end
+
+  it 'skip NULL check for [static N] pointer args with array plugin (/_ARRAY/ path)' do
+    function = { :name => 'Pear' }
+    arg = { :type => 'int*', :name => 'MyIntPtr', :ptr? => true, :const? => false,
+            :const_ptr? => false, :array_dims => ['static 1'] }
+    # depth=0 path is preserved (compare pointer only); NULL check on actual is omitted
+    expected = "  if (!cmock_call_instance->IgnoreArg_MyIntPtr)\n" \
+               "  {\n" \
+               "    UNITY_SET_DETAILS(CMockString_Pear,CMockString_MyIntPtr);\n" \
+               "    if (cmock_call_instance->Expected_MyIntPtr_Depth == 0)\n" \
+               "      { UNITY_TEST_ASSERT_EQUAL_PTR(cmock_call_instance->Expected_MyIntPtr, MyIntPtr, cmock_line, CMockStringMismatch); }\n" \
+               "    else\n" \
+               "      { UNITY_TEST_ASSERT_EQUAL_INT_ARRAY(cmock_call_instance->Expected_MyIntPtr, MyIntPtr, cmock_call_instance->Expected_MyIntPtr_Depth, cmock_line, CMockStringMismatch); }\n" \
+               "  }\n"
+    @unity_helper.expect :nil?, false
+    @unity_helper.expect :get_helper, ['UNITY_TEST_ASSERT_EQUAL_INT_ARRAY', ''], ['int*']
+    assert_equal(expected, @cmock_generator_utils_complex.code_verify_an_arg_expectation(function, arg))
+  end
+
+  it 'skip NULL check for [static N] pointer args with array plugin (MEMORY_ARRAY path)' do
+    function = { :name => 'Pear' }
+    arg = { :type => 'MY_TYPE*', :name => 'MyMyTypePtr', :ptr? => true, :const? => false,
+            :const_ptr? => false, :array_dims => ['static 1'] }
+    # depth=0 path is preserved (compare pointer only); NULL check on actual is omitted
+    expected = "  if (!cmock_call_instance->IgnoreArg_MyMyTypePtr)\n" \
+               "  {\n" \
+               "    UNITY_SET_DETAILS(CMockString_Pear,CMockString_MyMyTypePtr);\n" \
+               "    if (cmock_call_instance->Expected_MyMyTypePtr_Depth == 0)\n" \
+               "      { UNITY_TEST_ASSERT_EQUAL_PTR(cmock_call_instance->Expected_MyMyTypePtr, MyMyTypePtr, cmock_line, CMockStringMismatch); }\n" \
+               "    else\n" \
+               "      { UNITY_TEST_ASSERT_EQUAL_MEMORY_ARRAY(cmock_call_instance->Expected_MyMyTypePtr, MyMyTypePtr, sizeof(MY_TYPE), cmock_call_instance->Expected_MyMyTypePtr_Depth, cmock_line, CMockStringMismatch); }\n" \
+               "  }\n"
+    @unity_helper.expect :nil?, false
+    @unity_helper.expect :get_helper, ['UNITY_TEST_ASSERT_EQUAL_MEMORY_ARRAY', ''], ['MY_TYPE*']
+    assert_equal(expected, @cmock_generator_utils_complex.code_verify_an_arg_expectation(function, arg))
+  end
+
   it 'produce correct C declarations preserving const and pointer order' do
     # const pointer to mutable int: int* const p
     arg = {:type => "int*",        :name => "p", :ptr? => true, :const? => false, :const_ptr? => true}
