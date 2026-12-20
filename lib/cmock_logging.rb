@@ -18,10 +18,15 @@ module CMockLogging
 
   # Logs a message of a level. A message that should print only at a stricter verbosity
   # than its level names it as `verbosity`, and a logger, which can't see that, gets the
-  # level that verbosity names instead.
+  # level that verbosity names instead: never below the message's own, nor past :debug.
   def self.log(logger, current_verbosity, level, message, verbosity: LEVELS.fetch(level))
-    return logger.call(LEVELS.key(verbosity) || level, message) unless logger.nil?
+    return logger.call(logged_level(level, verbosity), message) unless logger.nil?
 
     puts "#{LABELS[level]}#{message}" unless current_verbosity < verbosity
+  end
+
+  def self.logged_level(level, verbosity)
+    gate = [[verbosity, LEVELS.fetch(level)].max, LEVELS.values.max].min
+    LEVELS.key(gate)
   end
 end
