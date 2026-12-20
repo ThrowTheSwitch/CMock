@@ -49,6 +49,12 @@ describe CMockLogging, "Verify CMockLogging Module" do
     assert_equal([[:info, "chatty"]], @logged)
   end
 
+  it "never hands a logger a level below the message's own, nor one past :debug" do
+    CMockLogging.log(@logger, 0, :warning, "loose", :verbosity => 0)
+    CMockLogging.log(@logger, 0, :warning, "strictest", :verbosity => 9)
+    assert_equal([[:warning, "loose"], [:debug, "strictest"]], @logged)
+  end
+
   it "warns of a static function it won't mock only at normal verbosity, with no logger" do
     header = "static int helper(int a);\nint api(int a);\n"
     note   = "WARNING: CMock: helper in mod is static and will not be mocked. " \
