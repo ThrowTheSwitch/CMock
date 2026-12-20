@@ -39,9 +39,32 @@ describe CMockLogging, "Verify CMockLogging Module" do
     assert_output("") do
       CMockLogging.log(@logger, 0, :warning, "careful")
       CMockLogging.log(@logger, 0, :info, "Creating mock for foo...")
-      CMockLogging.log(@logger, 0, :warning, "chatty", :verbosity => 2)
     end
-    assert_equal([[:warning, "careful"], [:info, "Creating mock for foo..."], [:warning, "chatty"]], @logged)
+    assert_equal([[:warning, "careful"], [:info, "Creating mock for foo..."]], @logged)
+  end
+
+  # The logger can't see the stricter verbosity, so it gets the level that verbosity names
+  it "hands a logger a message meant for a stricter verbosity at that verbosity's level" do
+    assert_output("") { CMockLogging.log(@logger, 0, :warning, "chatty", :verbosity => 2) }
+    assert_equal([[:info, "chatty"]], @logged)
+  end
+
+  it "warns of a static function it won't mock only at normal verbosity, with no logger" do
+    header = "static int helper(int a);\nint api(int a);\n"
+    note   = "WARNING: CMock: helper in mod is static and will not be mocked. " \
+             "Add :treat_statics => :include to your CMock options to generate mocks for static functions.\n"
+
+    assert_output("") { CMockHeaderParser.new(CMockConfig.new(:verbosity => 1)).parse("mod", header) }
+    assert_output(note) { CMockHeaderParser.new(CMockConfig.new(:verbosity => 2)).parse("mod", header) }
+  end
+
+  it "hands a logger that static function note as normal information" do
+    header = "static int helper(int a);\nint api(int a);\n"
+    parser = CMockHeaderParser.new(CMockConfig.new(:logger => @logger, :verbosity => 0))
+
+    assert_output("") { parser.parse("mod", header) }
+    assert_equal([[:info, "CMock: helper in mod is static and will not be mocked. " \
+                          "Add :treat_statics => :include to your CMock options to generate mocks for static functions."]], @logged)
   end
 
   it "has no logger by default" do
