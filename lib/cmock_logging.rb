@@ -17,9 +17,10 @@ module CMockLogging
   LABELS = { :error => 'ERROR: ', :warning => 'WARNING: ' }.freeze
 
   # Logs a message of a level. A message that should print only at a stricter verbosity
-  # than its level names it as `verbosity`.
+  # than its level names it as `verbosity`, and a logger, which can't see that, gets the
+  # level that verbosity names instead.
   def self.log(logger, current_verbosity, level, message, verbosity: LEVELS.fetch(level))
-    return logger.call(level, message) unless logger.nil?
+    return logger.call(LEVELS.key(verbosity) || level, message) unless logger.nil?
 
     puts "#{LABELS[level]}#{message}" unless current_verbosity < verbosity
   end

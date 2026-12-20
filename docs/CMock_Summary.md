@@ -763,9 +763,12 @@ from the defaults. We've tried to specify what the defaults are below.
   Pass anything that responds to `call(level, message)`, such as a lambda.
   It receives every message CMock would print, with its level (`:error`,
   `:warning`, `:info` or `:debug`, matching the `:verbosity` scale) and no
-  `WARNING:` style label, whatever `:verbosity` is set to. The tool then
-  decides what to show and how, so its own messages and CMock's stay in one
-  order and one format. It can only be set from Ruby, not from a YAML file.
+  `WARNING:` style label, whatever `:verbosity` is set to. A message CMock
+  would print only at a higher `:verbosity` than its kind suggests, such as
+  the note about static functions it won't mock, arrives with the level of
+  that higher `:verbosity`. The tool then decides what to show and how, so
+  its own messages and CMock's stay in one order and one format. It can only
+  be set from Ruby, not from a YAML file.
 
   * default: nil (CMock prints its messages itself, as `:verbosity` allows)
 
