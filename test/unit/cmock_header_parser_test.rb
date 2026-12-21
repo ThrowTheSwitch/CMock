@@ -22,6 +22,7 @@ describe CMockHeaderParser, "Verify CMockHeaderParser Module" do
     @config.expect :treat_as_array, {"IntArray" => "int", "Book" => "Page"}
     @config.expect :when_no_prototypes, :error
     @config.expect :verbosity, 1
+    @config.expect :logger, nil
     @config.expect :treat_externs, :exclude
     @config.expect :treat_inlines, :exclude
     @config.expect :treat_statics, :exclude
