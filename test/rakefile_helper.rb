@@ -142,9 +142,13 @@ module RakefileHelpers
   end
 
   # All defines: project common + Unity target + CMock overlay + any extras
+  # Also checks $unity_cfg[:unity][:defines] to support Ceedling-style configs
+  # (e.g. a merged project YAML) where Unity defines live under :unity: :defines:
+  # rather than :defines: :test:.
   def all_defines(extra = [])
     (normalize_defines($proj[:defines][:test]) +
      normalize_defines($unity_cfg[:defines][:test]) +
+     normalize_defines(($unity_cfg[:unity] || {})[:defines]) +
      normalize_defines(($cmock_cfg[:defines] || {})[:test]) +
      extra).uniq
   end
