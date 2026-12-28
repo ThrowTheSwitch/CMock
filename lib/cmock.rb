@@ -13,11 +13,13 @@
  'cmock_config',
  'cmock_plugin_manager',
  'cmock_generator_utils',
- 'cmock_unityhelper_parser'].each { |req| require "#{__dir__}/#{req}" }
+ 'cmock_unityhelper_parser',
+ 'cmock_logging'].each { |req| require "#{__dir__}/#{req}" }
 
 class CMock
   def initialize(options = nil)
-    cm_config      = CMockConfig.new(options)
+    @cm_config     = CMockConfig.new(options)
+    cm_config      = @cm_config
     cm_unityhelper = CMockUnityHelperParser.new(cm_config)
     cm_writer      = CMockFileWriter.new(cm_config)
     cm_gen_utils   = CMockGeneratorUtils.new(cm_config,
@@ -26,7 +28,6 @@ class CMock
     @cm_parser     = CMockHeaderParser.new(cm_config)
     @cm_generator  = CMockGenerator.new(cm_config, cm_writer, cm_gen_utils,
                                         cm_gen_plugins)
-    @silent        = (cm_config.verbosity < 2)
   end
 
   def setup_mocks(files, folder = nil)
@@ -46,13 +47,13 @@ class CMock
   def generate_mock(src, folder)
     name = File.basename(src, '.*')
     ext = File.extname(src)
-    puts "Creating mock for #{name}..." unless @silent
+    @cm_config.log(:info, "Creating mock for #{name}...")
     @cm_generator.create_mock(name, @cm_parser.parse(name, File.read(src)), ext, folder)
   end
 
   def generate_skeleton(src)
     name = File.basename(src, '.*')
-    puts "Creating skeleton for #{name}..." unless @silent
+    @cm_config.log(:info, "Creating skeleton for #{name}...")
     @cm_generator.create_skeleton(name, @cm_parser.parse(name, File.read(src)))
   end
 end

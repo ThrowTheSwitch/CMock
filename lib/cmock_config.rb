@@ -5,6 +5,8 @@
 #   SPDX-License-Identifier: MIT
 # =========================================================================
 
+require "#{__dir__}/cmock_logging"
+
 class CMockConfig
   CMOCK_DEFAULT_OPTIONS =
     {
@@ -59,7 +61,8 @@ class CMockConfig
       # Compile-time assertion macro names to strip entirely to avoid being confused with function prototypes
       # Common C11, BSD, and embedded RTOS variants are included by default. Add custom names as needed.
       :ct_assert_patterns          => ['ct_assert', '_?[Ss]tatic_[Aa]ssert', 'STATIC_ASSERT', 'BUILD_ASSERT', 'CTASSERT'],
-      :debug_output                => false
+      :debug_output                => false,
+      :logger                      => nil # a callable taking (level, message) to receive CMock's console messages
     }.freeze
 
   def initialize(options = nil)
@@ -74,13 +77,13 @@ class CMockConfig
     %i[plugins attributes treat_as_void].each do |opt|
       unless options[opt].instance_of?(Array)
         options[opt] = []
-        puts "WARNING: :#{opt} should be an array." unless options[:verbosity] < 1
+        CMockLogging.log(options[:logger], options[:verbosity], :warning, ":#{opt} should be an array.")
       end
     end
     %i[includes includes_h_pre_orig_header includes_h_post_orig_header includes_c_pre_header includes_c_post_header].each do |opt|
       unless options[opt].nil? || options[opt].instance_of?(Array)
         options[opt] = []
-        puts "WARNING: :#{opt} should be an array." unless options[:verbosity] < 1
+        CMockLogging.log(options[:logger], options[:verbosity], :warning, ":#{opt} should be an array.")
       end
     end
     options[:unity_helper_path] ||= options[:unity_helper]
@@ -113,6 +116,12 @@ class CMockConfig
         eval("def #{key}() return @options[:#{key}] end")
       end
     end
+  end
+
+  # Logs a message of a level through the :logger option, or prints it when :verbosity
+  # allows (see CMockLogging)
+  def log(level, message, verbosity: CMockLogging::LEVELS.fetch(level))
+    CMockLogging.log(@options[:logger], @options[:verbosity], level, message, :verbosity => verbosity)
   end
 
   def load_config_file_from_yaml(yaml_filename)

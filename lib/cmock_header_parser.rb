@@ -5,6 +5,8 @@
 #   SPDX-License-Identifier: MIT
 # =========================================================================
 
+require "#{__dir__}/cmock_logging"
+
 class CMockHeaderParser
   attr_accessor :funcs, :c_attr_noconst, :c_attributes, :treat_as_void, :treat_externs, :treat_inlines, :treat_statics, :inline_function_patterns
 
@@ -23,6 +25,7 @@ class CMockHeaderParser
     @when_no_prototypes = cfg.when_no_prototypes
     @local_as_void = @treat_as_void
     @verbosity = cfg.verbosity
+    @logger = cfg.logger
     @treat_externs = cfg.treat_externs
     @treat_inlines = cfg.treat_inlines
     @treat_statics = cfg.treat_statics
@@ -468,9 +471,7 @@ class CMockHeaderParser
         next false unless (fn_match = prefix.match(/(\w+)\s*$/))
 
         if @static_function_names.include?(fn_match[1])
-          if @verbosity >= 2
-            puts "WARNING: CMock: #{fn_match[1]} in #{@current_parsing_name} is static and will not be mocked. Add :treat_statics => :include to your CMock options to generate mocks for static functions."
-          end
+          CMockLogging.log(@logger, @verbosity, :warning, "CMock: #{fn_match[1]} in #{@current_parsing_name} is static and will not be mocked. Add :treat_statics => :include to your CMock options to generate mocks for static functions.", :verbosity => 2)
           true
         else
           false
@@ -538,7 +539,7 @@ class CMockHeaderParser
       when :error
         raise "ERROR: No function prototypes found by CMock in #{filename}"
       when :warn
-        puts "WARNING: No function prototypes found by CMock in #{filename}" unless @verbosity < 1
+        CMockLogging.log(@logger, @verbosity, :warning, "No function prototypes found by CMock in #{filename}")
       end
     end
     funcs

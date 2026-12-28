@@ -758,6 +758,20 @@ from the defaults. We've tried to specify what the defaults are below.
   * 2 for normal (default)
   * 3 for verbose
 
+* `:logger`:
+  Where CMock's console messages go, for a tool that runs CMock from Ruby.
+  Pass anything that responds to `call(level, message)`, such as a lambda.
+  It receives every message CMock would print, with its level (`:error`,
+  `:warning`, `:info` or `:debug`, matching the `:verbosity` scale) and no
+  `WARNING:` style label, whatever `:verbosity` is set to. A message CMock
+  would print only at a higher `:verbosity` than its kind suggests, such as
+  the note about static functions it won't mock, arrives with the level of
+  that higher `:verbosity`. The tool then decides what to show and how, so
+  its own messages and CMock's stay in one order and one format. It can only
+  be set from Ruby, not from a YAML file.
+
+  * default: nil (CMock prints its messages itself, as `:verbosity` allows)
+
 * `:debug_output`:
   When enabled, the generated mock will emit a `TEST_MESSAGE` for each
   mock setup call (e.g. `_Expect`, `_Ignore`, `_AddCallback`) and each
