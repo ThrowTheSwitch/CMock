@@ -7,6 +7,8 @@
 
 require File.expand_path(File.dirname(__FILE__)) + "/../test_helper"
 require File.expand_path(File.dirname(__FILE__)) + '/../../lib/cmock_generator_utils'
+require File.expand_path(File.dirname(__FILE__)) + '/../../lib/cmock_config'
+require File.expand_path(File.dirname(__FILE__)) + '/../../lib/cmock_unityhelper_parser'
 
 describe CMockGeneratorUtils, "Verify CMockGeneratorUtils Module" do
 
@@ -55,6 +57,16 @@ describe CMockGeneratorUtils, "Verify CMockGeneratorUtils Module" do
     assert_equal(false, @cmock_generator_utils_simple.ptr_or_str?('int'))
     assert_equal(true, @cmock_generator_utils_simple.ptr_or_str?('int*'))
     assert_equal(true, @cmock_generator_utils_simple.ptr_or_str?('char*'))
+  end
+
+  it "compare a restrict-qualified double pointer like an unqualified double pointer" do
+    config = CMockConfig.new(plugins: [:array], when_ptr: :smart)
+    utils = CMockGeneratorUtils.new(config, { unity_helper: CMockUnityHelperParser.new(config) })
+    arg = { type: 'char* restrict*', name: 'name', ptr?: true, array_dims: ['1'] }
+    plain = arg.merge(type: 'char**')
+    function = { name: 'Read' }
+    assert_equal(utils.code_verify_an_arg_expectation(function, plain),
+                 utils.code_verify_an_arg_expectation(function, arg))
   end
 
   it "add code for a base expectation with no plugins" do

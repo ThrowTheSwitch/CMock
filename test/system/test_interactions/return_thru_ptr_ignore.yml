@@ -19,6 +19,7 @@
   :mockable: |
       void ptr_ret_int(int *r);
       int ptr_ret_int_rtn(int *r);
+      void ptr_ret_required(int r[static 1]);
 
   :source:
     :header: |
@@ -33,6 +34,32 @@
       void tearDown(void) {}
 
     :units:
+    - :pass: TRUE
+      :should: "return a value through a static array parameter"
+      :code: |
+        test()
+        {
+          int r = 1;
+          int res = 4;
+          ptr_ret_required_Expect(&r);
+          ptr_ret_required_ReturnThruPtr_r(&res);
+          ptr_ret_required(&r);
+          TEST_ASSERT_EQUAL(4, r);
+        }
+
+    - :pass: TRUE
+      :should: "ignore a call but still return a static array argument"
+      :code: |
+        test()
+        {
+          int r = 1;
+          int res = 4;
+          ptr_ret_required_Ignore();
+          ptr_ret_required_ReturnThruPtr_r(&res);
+          ptr_ret_required(&r);
+          TEST_ASSERT_EQUAL(4, r);
+        }
+
     - :pass: TRUE
       :should: "handle a single int* argument"
       :code: |

@@ -204,6 +204,8 @@ describe CMockGeneratorPluginReturnThruPtr, "Verify CMockGeneratorPluginReturnTh
 
   it "add mock implementations only for non-const pointer arguments" do
     complex_func_expect()
+    @utils.expect :nonnull_arg?, false, [@complex_func[:args][2]]
+    @utils.expect :nonnull_arg?, false, [@complex_func[:args][3]]
 
     expected =
       "  if (cmock_call_instance->ReturnThruPtr_tofu_Used)\n" +
@@ -255,6 +257,7 @@ describe CMockGeneratorPluginReturnThruPtr, "Verify CMockGeneratorPluginReturnTh
 
   it "uses (void*) cast in mock_implementation for volatile pointer arg" do
     volatile_ptr_func_expect()
+    @utils.expect :nonnull_arg?, false, [@volatile_ptr_func[:args][0]]
 
     expected =
       "  if (cmock_call_instance->ReturnThruPtr_foo_handle_Used)\n" +
@@ -266,6 +269,27 @@ describe CMockGeneratorPluginReturnThruPtr, "Verify CMockGeneratorPluginReturnTh
 
     returned = @cmock_generator_plugin_return_thru_ptr.mock_implementation(@volatile_ptr_func).join("")
     assert_equal(expected, returned)
+  end
+
+  it "omit only nonnull argument checks in both return-through-pointer paths" do
+    @config.expect :plugins, [:ignore]
+    @config.expect :debug_output, false
+    plugin = CMockGeneratorPluginReturnThruPtr.new(@config, @utils)
+    required = { :name => 'required', :type => 'int*', :array_dims => ['static 1'] }
+    optional = { :name => 'optional', :type => 'int*' }
+    function = { :name => 'Read', :args => [required, optional], :return => test_return[:void] }
+
+    [:mock_implementation, :mock_precheck_return_thru_ptr].each do |method|
+      @utils.expect :ptr_or_str?, true, ['int*']
+      @utils.expect :ptr_or_str?, true, ['int*']
+      @utils.expect :nonnull_arg?, true, [required]
+      @utils.expect :nonnull_arg?, false, [optional]
+      returned = plugin.public_send(method, function).join('')
+      refute_includes(returned, 'UNITY_TEST_ASSERT_NOT_NULL(required,')
+      assert_includes(returned, 'UNITY_TEST_ASSERT_NOT_NULL(optional,')
+      assert_includes(returned, 'CMOCK_MEMCPY((void*)required,')
+      assert_includes(returned, 'CMOCK_MEMCPY((void*)optional,')
+    end
   end
 
   it "converts single pointer type to pointer-to-const via ptr_to_const" do

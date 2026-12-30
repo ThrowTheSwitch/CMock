@@ -207,19 +207,22 @@ class CMockGeneratorUtils
     # Pointer-to-array args (e.g., char (*buf)[N]) always compare by memory contents
     return [c_type, arg_name, expected, ignore, 'UNITY_TEST_ASSERT_EQUAL_MEMORY_ARRAY', ''] if arg[:ptr_to_array?]
 
-    unity_func = if (arg[:ptr?]) && ((c_type =~ /\*\*/) || (@ptr_handling == :compare_ptr))
+    # Restrict affects declaration compatibility, not the comparison helper.
+    # Keep it in c_type for emitted declarations, but classify the pointer as before.
+    comparison_type = c_type.gsub(/\s*\brestrict\b/, '').strip.gsub(/\s+\*/, '*')
+    unity_func = if (arg[:ptr?]) && ((comparison_type =~ /\*\*/) || (@ptr_handling == :compare_ptr))
                    ['UNITY_TEST_ASSERT_EQUAL_PTR', '']
-                 elsif arg[:ptr?] && !@arrays && void_pointer_type?(c_type)
+                 elsif arg[:ptr?] && !@arrays && void_pointer_type?(comparison_type)
                    # void* cannot be safely dereferenced; without the array plugin there's no way
                    # to specify depth, so fall back to comparing the pointer value itself
                    ['UNITY_TEST_ASSERT_EQUAL_PTR', '']
-                 elsif arg[:ptr?] && @arrays && void_pointer_type?(c_type)
+                 elsif arg[:ptr?] && @arrays && void_pointer_type?(comparison_type)
                    # With the array plugin, treat_as_void aliases not in treat_as would fall back to
                    # MEMORY_ARRAY with sizeof(void), which is illegal. Use HEX8_ARRAY (byte comparison)
                    # to match what literal void* gets from the default treat_as entry.
                    ['UNITY_TEST_ASSERT_EQUAL_HEX8_ARRAY', '']
                  else
-                   @helpers.nil? || @helpers[:unity_helper].nil? ? ['UNITY_TEST_ASSERT_EQUAL', ''] : @helpers[:unity_helper].get_helper(c_type)
+                   @helpers.nil? || @helpers[:unity_helper].nil? ? ['UNITY_TEST_ASSERT_EQUAL', ''] : @helpers[:unity_helper].get_helper(comparison_type)
                  end
     [c_type, arg_name, expected, ignore, unity_func[0], unity_func[1]]
   end
