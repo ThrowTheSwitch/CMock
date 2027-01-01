@@ -1,0 +1,129 @@
+# =========================================================================
+#   CMock - Automatic Mock Generation for C
+#   ThrowTheSwitch.org
+#   SPDX-License-Identifier: MIT
+# =========================================================================
+
+---
+:cmock:
+  :when_ptr: :compare_ptr
+  :treat_inlines: :include
+  :plugins:
+  - :callback
+  - :return_thru_ptr
+
+:systest:
+  :types: |
+    /* No custom types. */
+
+  :mockable: |
+    int nested(char *restrict *name);
+    int top_level(char **restrict name);
+    int array_element(char *restrict name[restrict static 1]);
+
+  :source:
+    :header: |
+      int exercise_nested(char *restrict *name);
+      int exercise_top_level(char **name);
+      int exercise_array(char *restrict *name);
+
+    :code: |
+      int exercise_nested(char *restrict *name)
+      {
+        return nested(name);
+      }
+
+      int exercise_top_level(char **name)
+      {
+        return top_level(name);
+      }
+
+      int exercise_array(char *restrict *name)
+      {
+        return array_element(name);
+      }
+
+  :tests:
+    :common: |
+      void setUp(void) {}
+      void tearDown(void) {}
+
+      int nested_callback(char *restrict *name, int call_count)
+      {
+        TEST_ASSERT_EQUAL_CHAR('a', **name);
+        TEST_ASSERT_EQUAL_INT(0, call_count);
+        return 7;
+      }
+
+    :units:
+    - :pass: TRUE
+      :should: 'retain pointee restrict in the mock and its expectation helpers'
+      :code: |
+        test()
+        {
+          char a = 'a';
+          char *restrict name = &a;
+          char *plain = &a;
+          nested_ExpectAndReturn(&name, 1);
+          top_level_ExpectAndReturn(&plain, 2);
+          array_element_ExpectAndReturn(&name, 3);
+          TEST_ASSERT_EQUAL_INT(1, exercise_nested(&name));
+          TEST_ASSERT_EQUAL_INT(2, exercise_top_level(&plain));
+          TEST_ASSERT_EQUAL_INT(3, exercise_array(&name));
+        }
+
+    - :pass: FALSE
+      :should: 'detect a mismatched nested pointer argument'
+      :code: |
+        test()
+        {
+          char a = 'a';
+          char b = 'b';
+          char *restrict name = &a;
+          char *restrict other = &b;
+          nested_ExpectAndReturn(&name, 1);
+          exercise_nested(&other);
+        }
+
+    - :pass: TRUE
+      :should: 'use the compatible nested pointer type in callback typedefs'
+      :code: |
+        test()
+        {
+          char a = 'a';
+          char *restrict name = &a;
+          nested_StubWithCallback(nested_callback);
+          TEST_ASSERT_EQUAL_INT(7, exercise_nested(&name));
+        }
+
+    - :pass: TRUE
+      :should: 'return a pointer value through the qualified parameter'
+      :code: |
+        test()
+        {
+          char a = 'a';
+          char b = 'b';
+          char *restrict name = &a;
+          char *restrict replacement = &b;
+          nested_ExpectAndReturn(&name, 4);
+          nested_ReturnThruPtr_name(&replacement);
+          TEST_ASSERT_EQUAL_INT(4, exercise_nested(&name));
+          TEST_ASSERT_EQUAL_PTR(&b, name);
+        }
+
+    - :pass: TRUE
+      :should: 'return a pointer value through the static array parameter'
+      :code: |
+        test()
+        {
+          char a = 'a';
+          char b = 'b';
+          char *restrict name = &a;
+          char *restrict replacement = &b;
+          array_element_ExpectAndReturn(&name, 5);
+          array_element_ReturnThruPtr_name(&replacement);
+          TEST_ASSERT_EQUAL_INT(5, exercise_array(&name));
+          TEST_ASSERT_EQUAL_PTR(&b, name);
+        }
+
+...

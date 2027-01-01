@@ -9,6 +9,7 @@ $ThisIsOnlyATest = true
 
 require File.expand_path(File.dirname(__FILE__)) + "/../test_helper"
 require File.expand_path(File.dirname(__FILE__)) + '/../../lib/cmock_header_parser'
+require File.expand_path(File.dirname(__FILE__)) + '/../../lib/cmock_config'
 
 describe CMockHeaderParser, "Verify CMockHeaderParser Module" do
 
@@ -752,6 +753,56 @@ describe CMockHeaderParser, "Verify CMockHeaderParser Module" do
     assert_equal(expected, @parser.import_source(source, @test_project).map!{|s|s.strip})
   end
 
+
+  it "retain restrict qualifiers on pointer and array element types" do
+    source = <<~HEADER
+      int nested(char *restrict *restrict name);
+      int top(char **restrict name);
+      int array(char *restrict name[restrict static 1]);
+      int typed(name_t restrict *name);
+      int typed_prefix(restrict name_t *name);
+      int typed_array_prefix(restrict name_t name[1]);
+      int nested_const(char *restrict const *name);
+      int unnamed(char *restrict *);
+      int pointer_array(char *restrict (*restrict name)[1]);
+      int restrict_count(int restricted);
+    HEADER
+
+    expected = [
+      ['char* restrict*', 'char* restrict* name'],
+      ['char**', 'char** name'],
+      ['char* restrict*', 'char* restrict name[static 1]'],
+      ['name_t restrict*', 'name_t restrict* name'],
+      ['restrict name_t*', 'restrict name_t* name'],
+      ['restrict name_t*', 'restrict name_t name[1]'],
+      ['char* restrict const*', 'char* restrict const* name'],
+      ['char* restrict*', 'char* restrict* cmock_arg1'],
+      ['char* restrict*', 'char* restrict (*name)[1]'],
+      ['int', 'int restricted']
+    ]
+
+    result = @parser.parse("module", source)
+    assert_equal(expected, result[:functions].map { |f| [f[:args][0][:type], f[:args_string]] })
+  end
+
+
+  it "retain the static array bound after whitespace and outer qualifiers" do
+    source = <<~HEADER
+      int plain(int out[static 1]);
+      int spaced(int out[ static 1 ]);
+      int qualified(int out[restrict static 1]);
+      int static_first(int out[static restrict 1]);
+    HEADER
+
+    @parser.inline_function_patterns = CMockConfig.new.inline_function_patterns
+    [:exclude, :include].each do |mode|
+      @parser.treat_inlines = mode
+      functions = @parser.parse("module", source)[:functions]
+      assert_equal(%w[plain spaced qualified static_first], functions.map { |f| f[:name] })
+      assert_equal(Array.new(4, ['static 1']), functions.map { |f| f[:args][0][:array_dims] })
+      assert_equal(Array.new(4, 'int out[static 1]'), functions.map { |f| f[:args_string] })
+    end
+  end
 
   # some code actually typedef's void even though it's not ANSI C and is, frankly, weird
   # since cmock treats void specially, we can't let void be obfuscated

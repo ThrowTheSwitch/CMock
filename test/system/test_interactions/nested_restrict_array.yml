@@ -1,0 +1,60 @@
+# =========================================================================
+#   CMock - Automatic Mock Generation for C
+#   ThrowTheSwitch.org
+#   SPDX-License-Identifier: MIT
+# =========================================================================
+
+---
+:cmock:
+  :plugins:
+  - :array
+  :when_ptr: :smart
+  :treat_inlines: :exclude
+
+:systest:
+  :types: |
+    /* No custom types. */
+
+  :mockable: |
+    int array_element(char *restrict name[restrict static 1]);
+
+  :source:
+    :header: |
+      int exercise(char *restrict *name);
+
+    :code: |
+      int exercise(char *restrict *name)
+      {
+        return array_element(name);
+      }
+
+  :tests:
+    :common: |
+      void setUp(void) {}
+      void tearDown(void) {}
+
+    :units:
+    - :pass: TRUE
+      :should: 'retain the element qualifier in the array plugin expectation'
+      :code: |
+        test()
+        {
+          char a = 'a';
+          char *restrict name = &a;
+          array_element_ExpectWithArrayAndReturn(&name, 1, 5);
+          TEST_ASSERT_EQUAL_INT(5, exercise(&name));
+        }
+
+    - :pass: FALSE
+      :should: 'detect different array argument addresses even when their contents match'
+      :code: |
+        test()
+        {
+          char a = 'a';
+          char *restrict actual = &a;
+          char *restrict expected = &a;
+          array_element_ExpectWithArrayAndReturn(&expected, 1, 5);
+          exercise(&actual);
+        }
+
+...

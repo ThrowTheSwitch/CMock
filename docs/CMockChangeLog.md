@@ -13,6 +13,12 @@ Prior to 2008, the project was an internal project and not released to the publi
 
 ## Log
 
+### Unreleased
+
+Significant Bugfixes:
+
+  - Preserve nested `restrict` qualifiers in mock declarations and static array parameters (Fixes [#542](https://github.com/ThrowTheSwitch/CMock/issues/542)) @UnknownEpsilon001
+
 ### CMock 2.7.0 (July 2026)
 
 New Features:

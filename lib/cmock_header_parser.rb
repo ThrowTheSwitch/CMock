@@ -373,7 +373,12 @@ class CMockHeaderParser
     source.gsub!(/^[\w\s]*struct[^;{}()]+;/m, '') # remove forward declared structs
     source.gsub!(/^[\w\s]*(enum|union|struct|typedef)[\w\s()]*\{[^}]+\}[\w\s*,]*;/m, '') # remove struct, union, and enum definitions and typedefs with braces
     # remove problem keywords
-    source.gsub!(/(\W)(?:register|auto|restrict)(\W)/, '\1\2')
+    source.gsub!(/(\W)(?:register|auto)(\W)/, '\1\2')
+    # Only a parameter's own restrict qualifier may be dropped. Preserve restrict
+    # on a pointee (another * follows) or array element (the array decays to a pointer).
+    source.gsub!(/\brestrict\b(?!\s*(?:(?:const|volatile|restrict)\b\s*)*
+                  (?:\*|\w+\s*\*|(?:\w+\s+)?\w+\s*\[|
+                   \(\s*\*\s*(?:restrict\b\s*)*\w+\s*\)\s*\[))/x, '')
 
     # Track static function names before stripping 'static' (C pass only, when not :include)
     if !cpp && @treat_statics != :include
@@ -390,7 +395,8 @@ class CMockHeaderParser
       end
     end
 
-    source.gsub!(/([^\[])(?:static)(\W)/, '\1\2') unless cpp
+    # Preserve static array bounds, including whitespace before static.
+    source.gsub!(/(\[[^\[\]]*\])|([^\[])(?:static)(\W)/, '\1\2\3') unless cpp
 
     # strip calls to known compile-time assertion macros by name -- never function prototypes regardless of argument form
     source.gsub!(/\b(?:#{@ct_assert_patterns.join('|')})\s*\([^;]*\)/, '') unless @ct_assert_patterns.empty?
